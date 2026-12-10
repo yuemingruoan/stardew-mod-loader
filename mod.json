@@ -1,0 +1,121 @@
+{
+  "schema_version": 1,
+  "package_id": "com.gamehub.stardew.loader",
+  "kind": "loader",
+  "version": "1.0.0",
+  "name": "GameHub Stardew Valley Mod Loader",
+  "description": "Native GameHub managed mod loader for Stardew Valley 1.6.15+ built on GameHub.ModRuntime and Harmony with zero SMAPI dependency.",
+  "authors": ["GameHub"],
+  "game": {
+    "id": "steam:413150"
+  },
+  "environment": {
+    "game_os": ["windows"],
+    "arches": ["x64"]
+  },
+  "sdk_api_version": 1,
+  "permissions": [
+    "info.game",
+    "info.mods",
+    "fs.session",
+    "fs.userdata",
+    "fs.read.mods",
+    "fs.read.game",
+    "vfs.overlay",
+    "vfs.writeback",
+    "launch.modify"
+  ],
+  "provides": {
+    "gamehub.plugin": {
+      "version": "1.0.0",
+      "payload_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "required": ["entry"],
+        "properties": {
+          "entry": { "type": "string", "format": "package-path" },
+          "dir": { "type": "string", "format": "package-path" },
+          "kind": { "enum": ["native", "managed", "script"] },
+          "enabled_by_default": { "type": "boolean" },
+          "config_file": { "type": "string", "minLength": 1 }
+        },
+        "additionalProperties": false
+      },
+      "result_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "required": ["registered"],
+        "properties": {
+          "registered": { "type": "boolean" },
+          "runtime_path": { "type": "string" }
+        },
+        "additionalProperties": false
+      }
+    },
+    "gamehub.assets": {
+      "version": "1.0.0",
+      "payload_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "required": ["dir"],
+        "properties": {
+          "dir": { "type": "string", "format": "package-path" },
+          "mount": { "type": "string", "minLength": 1 },
+          "include": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 }
+          },
+          "exclude": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 }
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "gamehub.writeback": {
+      "version": "1.0.0",
+      "payload_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "required": ["path"],
+        "properties": {
+          "path": { "type": "string", "minLength": 1 },
+          "root": {
+            "enum": [
+              "game_dir",
+              "documents",
+              "app_data_local",
+              "app_data_roaming",
+              "user_profile"
+            ]
+          },
+          "subtree": { "type": "boolean" },
+          "persist": { "type": "boolean" }
+        },
+        "additionalProperties": false
+      }
+    },
+    "gamehub.config": {
+      "version": "1.0.0",
+      "payload_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "required": ["entries"],
+        "properties": {
+          "section": { "type": "string", "minLength": 1 },
+          "entries": {
+            "type": "object",
+            "additionalProperties": {
+              "type": ["string", "number", "boolean"]
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "scripts": {
+    "entry": "scripts/main.js"
+  }
+}
