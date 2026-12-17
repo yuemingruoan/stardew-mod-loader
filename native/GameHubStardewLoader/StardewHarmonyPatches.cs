@@ -7,6 +7,7 @@ using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
 using StardewValley;
 using StardewValley.Menus;
+using StardewValley.Mods;
 
 namespace GameHub.StardewLoader;
 
@@ -54,8 +55,11 @@ internal static class StardewHarmonyPatches
 
         installed += PatchMethod(
             harmony,
-            AccessTools.DeclaredMethod(typeof(Game1), "DrawMenu", new[] { typeof(GameTime), typeof(RenderTarget2D) }),
-            postfix: nameof(Game1_DrawMenu_Postfix));
+            AccessTools.DeclaredMethod(
+                typeof(ModHooks),
+                nameof(ModHooks.OnRendered),
+                new[] { typeof(RenderSteps), typeof(SpriteBatch), typeof(GameTime), typeof(RenderTarget2D) }),
+            postfix: nameof(ModHooks_OnRendered_Postfix));
 
         installed += PatchMethod(
             harmony,
@@ -214,10 +218,11 @@ internal static class StardewHarmonyPatches
         DispatchRenderEvent(Game1.spriteBatch, args => LoaderBootstrap.Events.RaiseRenderedHud(args));
     }
 
-    private static void Game1_DrawMenu_Postfix()
+    private static void ModHooks_OnRendered_Postfix(RenderSteps step, SpriteBatch sb)
     {
+        if (step != RenderSteps.Menu) return;
         if (Game1.activeClickableMenu == null || !LoaderBootstrap.Events.HasRenderedActiveMenuSubscribers) return;
-        DispatchRenderEvent(Game1.spriteBatch, args => LoaderBootstrap.Events.RaiseRenderedActiveMenu(args));
+        DispatchRenderEvent(sb ?? Game1.spriteBatch, args => LoaderBootstrap.Events.RaiseRenderedActiveMenu(args));
     }
 
     private static void TitleMenu_Draw_Postfix(TitleMenu __instance, SpriteBatch b)
