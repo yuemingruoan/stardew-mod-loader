@@ -66,6 +66,9 @@ internal sealed class GameHubContentManager : LocalizedContentManager
 
     public override bool DoesAssetExist<T>(string assetName)
     {
+        if (string.IsNullOrWhiteSpace(assetName))
+            return false;
+
         if (base.DoesAssetExist<T>(assetName))
             return true;
 
