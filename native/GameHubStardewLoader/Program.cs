@@ -16,10 +16,30 @@ internal static class Program
     private static readonly ConcurrentBag<string> ModSearchDirectories = new();
     private static string _baseDir = "";
 
+    [DllImport("kernel32.dll", SetLastError = false)]
+    private static extern IntPtr GetCurrentProcess();
+
+    [DllImport("kernel32.dll", SetLastError = false)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool TerminateProcess(IntPtr hProcess, uint uExitCode);
+
     internal static void RegisterModDirectory(string dir)
     {
         if (!string.IsNullOrWhiteSpace(dir) && Directory.Exists(dir))
             ModSearchDirectories.Add(dir);
+    }
+
+    private static string GetLoaderVersion()
+    {
+        Assembly asm = typeof(Program).Assembly;
+        string? infoVersion = asm.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+        if (!string.IsNullOrWhiteSpace(infoVersion))
+        {
+            int plusIdx = infoVersion.IndexOf('+');
+            return plusIdx >= 0 ? infoVersion.Substring(0, plusIdx) : infoVersion;
+        }
+
+        return asm.GetName().Version?.ToString(3) ?? "1.0.3";
     }
 
     [STAThread]
@@ -42,8 +62,9 @@ internal static class Program
             // Ignore; logged once logger initializes.
         }
 
+        string loaderVersion = GetLoaderVersion();
         LoaderLogger.Initialize(logPath);
-        LoaderLogger.Write("INFO", "Loader", "=== GameHub Stardew Valley Mod Loader v1.0.0 starting ===");
+        LoaderLogger.Write("INFO", "Loader", $"=== GameHub Stardew Valley Mod Loader v{loaderVersion} starting ===");
         LoaderLogger.Write("INFO", "Loader", $"BaseDirectory={_baseDir}");
         LoaderLogger.Write("INFO", "Loader", $"CurrentDirectory={Environment.CurrentDirectory}");
         LoaderLogger.Write("INFO", "Loader", $"Runtime={RuntimeInformation.FrameworkDescription} | OS={RuntimeInformation.OSDescription} | Arch={RuntimeInformation.ProcessArchitecture}");
@@ -64,21 +85,52 @@ internal static class Program
         AssemblyLoadContext.Default.Resolving += ResolveManagedAssembly;
         AssemblyLoadContext.Default.ResolvingUnmanagedDll += ResolveNativeLibrary;
 
+        int exitCode = 1;
         try
         {
-            return RunBootstrapped(args);
+            exitCode = RunBootstrapped(args);
+            if (exitCode == 0 && Environment.ExitCode != 0)
+            {
+                exitCode = Environment.ExitCode;
+            }
         }
         catch (Exception ex)
         {
             LoaderLogger.Write("ERROR", "Loader", $"FATAL BOOTSTRAP EXCEPTION: {ex}");
             LoaderLogger.Flush();
-            return 1;
+            exitCode = 1;
         }
         finally
         {
-            LoaderLogger.Write("INFO", "Loader", "=== GameHub Stardew Valley Mod Loader exiting ===");
+            LoaderLogger.Write("INFO", "Loader", $"=== GameHub Stardew Valley Mod Loader exiting (exitCode={exitCode}) ===");
             LoaderLogger.Dispose();
         }
+
+        if (exitCode == 0 && OperatingSystem.IsWindows())
+        {
+            // Flush stdio before terminating cleanly with status 0 so Wine's .NET 6 / FNA / SDL2 / Zink
+            // DLL_PROCESS_DETACH teardown cannot turn a normal in-game quit into exit code -1 (POSIX 255).
+            try
+            {
+                Console.Out.Flush();
+                Console.Error.Flush();
+            }
+            catch
+            {
+                // Ignore stdio flush errors if redirected or detached.
+            }
+
+            try
+            {
+                TerminateProcess(GetCurrentProcess(), 0);
+            }
+            catch
+            {
+                // Fall back to standard managed return if Win32 P/Invoke is unavailable.
+            }
+        }
+
+        return exitCode;
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
