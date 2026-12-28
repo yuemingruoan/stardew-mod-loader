@@ -238,7 +238,10 @@ internal static class StardewHarmonyPatches
 
             if (b == null || Game1.smallFont == null) return;
 
-            string label = $"GameHub Mod Loader v1.0 | {count} {(count == 1 ? "mod" : "mods")} active";
+            bool isZh = LocalizedContentManager.CurrentLanguageCode == LocalizedContentManager.LanguageCode.zh;
+            string label = isZh
+                ? $"GameHub 模组加载器 v1.0 | 已加载 {count} 个模组"
+                : $"GameHub Mod Loader v1.0 | {count} {(count == 1 ? "mod" : "mods")} active";
             Vector2 textSize = Game1.smallFont.MeasureString(label);
             int padX = 10;
             int padY = 5;
